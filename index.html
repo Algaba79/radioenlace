@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Balance de Radioenlace · A15</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg">
+  <meta name="theme-color" content="#13294B">
+  <style>
+    :root { --navy: #13294B; --gold: #F2B134; --bg: #F7F9FC; --card: #FFFFFF; --ok: #15803D; --warn: #B45309; --bad: #B91C1C; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: #1E293B; padding: 14px; max-width: 640px; margin-inline: auto; }
+    header { background: var(--navy); color: #fff; padding: 14px 16px; border-radius: 12px; margin-bottom: 12px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: 0.82rem; color: #CBD5E1; }
+    .presets { display: flex; gap: 8px; margin-bottom: 12px; }
+    .presets button { flex: 1; padding: 9px; border: none; border-radius: 8px; background: var(--navy); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .presets button.sec { background: #1E5B94; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 12px; }
+    .card h2 { margin: 0 0 10px; font-size: 0.98rem; color: var(--navy); border-bottom: 2px solid #E2E8F0; padding-bottom: 4px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: #475569; }
+    input { margin-top: 4px; padding: 8px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.95rem; }
+    .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric { background: #F1F5F9; padding: 9px 10px; border-radius: 8px; }
+    .metric span { display: block; font-size: 0.74rem; color: #64748B; }
+    .metric strong { font-size: 1.02rem; color: var(--navy); }
+    .badge { padding: 10px; border-radius: 8px; font-weight: 700; text-align: center; margin-top: 8px; font-size: 0.9rem; }
+    .ok { background: #DCFCE7; color: var(--ok); }
+    .warn { background: #FEF3C7; color: var(--warn); }
+    .bad { background: #FEE2E2; color: var(--bad); }
+    svg#diagrama { width: 100%; height: 210px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Calculadora de Balance de Radioenlace</h1>
+    <p>Módulo 0556 · Sistemas de Radiocomunicaciones (A15)</p>
+  </header>
+
+  <div class="presets">
+    <button type="button" onclick="cargarCaso615()">Cargar Ej. 6.15 (40 km)</button>
+    <button type="button" class="sec" onclick="cargarCaso68()">Cargar Act. Resuelta 6.8</button>
+  </div>
+
+  <div class="card">
+    <h2>1. Parámetros del radioenlace</h2>
+    <div class="grid">
+      <label>Frecuencia (MHz)<input type="number" id="frec" value="2400" step="any"></label>
+      <label>Distancia (km)<input type="number" id="dist" value="40" step="any"></label>
+      <label>Potencia TX (dBm)<input type="number" id="ptx" value="15" step="any"></label>
+      <label>Pérdidas cables TX (dB)<input type="number" id="atx" value="3" step="any"></label>
+      <label>Ganancia antena TX (dBi)<input type="number" id="gtx" value="24" step="any"></label>
+      <label>Ganancia antena RX (dBi)<input type="number" id="grx" value="24" step="any"></label>
+      <label>Pérdidas cables RX (dB)<input type="number" id="arx" value="3" step="any"></label>
+      <label>Pérdidas adicionales (dB)<input type="number" id="aadic" value="0" step="any"></label>
+      <label>Sensibilidad RX (dBm)<input type="number" id="sens" value="-85" step="any"></label>
+      <label>Límite legal PIRE (dBm)<input type="number" id="lim" value="20" step="any"></label>
+      <label>Margen deseado N2 (dB)<input type="number" id="mdes" value="10" step="any"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Resultados del balance de potencia</h2>
+    <div class="res-grid">
+      <div class="metric"><span>Pérdidas Espacio Libre (FSL)</span><strong id="out_fsl">-</strong></div>
+      <div class="metric"><span>Potencia Recibida (PRX)</span><strong id="out_prx">-</strong></div>
+      <div class="metric"><span>PIRE (dBm / dBW)</span><strong id="out_pire_db">-</strong></div>
+      <div class="metric"><span>PIRE lineal (mW)</span><strong id="out_pire_mw">-</strong></div>
+      <div class="metric"><span>PRA (dBW)</span><strong id="out_pra">-</strong></div>
+      <div class="metric"><span>Margen del sistema (M)</span><strong id="out_margen">-</strong></div>
+    </div>
+    <div id="val_margen" class="badge">-</div>
+    <div id="val_legal" class="badge">-</div>
+  </div>
+
+  <div class="card">
+    <h2>3. Nivel 2: Alcance máximo y perfil de niveles</h2>
+    <div class="metric"><span>Distancia máxima para el margen deseado</span><strong id="out_dmax">-</strong></div>
+    <svg id="diagrama" viewBox="0 0 600 210"></svg>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CAPA DE CÁLCULO (Funciones puras de ingeniería de radiocomunicaciones)
+    // =========================================================================
+
+    /** Calcula las pérdidas básicas de propagación en espacio libre (FSL en dB) */
+    function calcularFSL(frecMHz, distKm) {
+      if (frecMHz <= 0 || distKm <= 0) return 0;
+      return 32.45 + 20 * Math.log10(frecMHz) + 20 * Math.log10(distKm);
+    }
+
+    /** Calcula la Potencia Isotrópica Radiada Equivalente (PIRE en dBm) */
+    function calcularPIRE(pTx_dBm, attTx_dB, ganTx_dBi) {
+      return pTx_dBm - attTx_dB + ganTx_dBi;
+    }
+
+    /** Convierte potencia de dBm a dBW restando 30 dB */
+    function dBmAdBW(p_dBm) {
+      return p_dBm - 30;
+    }
+
+    /** Convierte potencia de dBm a milivatios (mW) */
+    function dBmAmW(p_dBm) {
+      return Math.pow(10, p_dBm / 10);
+    }
+
+    /** Calcula la Potencia Radiada Aparente (PRA en dBW) respecto a dipolo λ/2 */
+    function calcularPRA_dBW(pire_dBW) {
+      return pire_dBW - 2.15;
+    }
+
+    /** Calcula la potencia que llega a la entrada del receptor (PRX en dBm) */
+    function calcularPotenciaRecibida(pire_dBm, fsl_dB, attAdic_dB, ganRx_dBi, attRx_dB) {
+      return pire_dBm - fsl_dB - attAdic_dB + ganRx_dBi - attRx_dB;
+    }
+
+    /** Calcula el margen del radioenlace respecto a la sensibilidad del receptor */
+    function calcularMargen(pRx_dBm, sensRx_dBm) {
+      return pRx_dBm - sensRx_dBm;
+    }
+
+    /** Nivel 2: Despeja la distancia máxima (km) para garantizar un margen deseado */
+    function calcularDistanciaMaxima(pire_dBm, frecMHz, attAdic_dB, ganRx_dBi, attRx_dB, sensRx_dBm, margenDeseado_dB) {
+      if (frecMHz <= 0) return 0;
+      const fslMax = pire_dBm - attAdic_dB + ganRx_dBi - attRx_dB - sensRx_dBm - margenDeseado_dB;
+      const exponente = (fslMax - 32.45 - 20 * Math.log10(frecMHz)) / 20;
+      return Math.pow(10, exponente);
+    }
+
+    // =========================================================================
+    // CAPA DE INTERFAZ DE USUARIO (Lectura DOM, actualización y gráfico SVG)
+    // =========================================================================
+
+    /** Lee los campos del formulario, ejecuta los cálculos y actualiza resultados */
+    function actualizarInterfaz() {
+      const frec = parseFloat(document.getElementById('frec').value) || 0;
+      const dist = parseFloat(document.getElementById('dist').value) || 0;
+        const ptx = parseFloat(document.getElementById('ptx').value) || 0;
+      const atx = parseFloat(document.getElementById('atx').value) || 0;
+      const gtx = parseFloat(document.getElementById('gtx').value) || 0;
+      const grx = parseFloat(document.getElementById('grx').value) || 0;
+      const arx = parseFloat(document.getElementById('arx').value) || 0;
+      const aadic = parseFloat(document.getElementById('aadic').value) || 0;
+      const sens = parseFloat(document.getElementById('sens').value) || 0;
+      const lim = parseFloat(document.getElementById('lim').value) || 0;
+      const mdes = parseFloat(document.getElementById('mdes').value) || 0;
+
+      const fsl = calcularFSL(frec, dist);
+      const pire_dBm = calcularPIRE(ptx, atx, gtx);
+      const pire_dBW = dBmAdBW(pire_dBm);
+      const pire_mW = dBmAmW(pire_dBm);
+      const pra_dBW = calcularPRA_dBW(pire_dBW);
+      const prx = calcularPotenciaRecibida(pire_dBm, fsl, aadic, grx, arx);
+      const margen = calcularMargen(prx, sens);
+      const dMax = calcularDistanciaMaxima(pire_dBm, frec, aadic, grx, arx, sens, mdes);
+
+      document.getElementById('out_fsl').textContent = fsl.toFixed(2) + ' dB';
+      document.getElementById('out_prx').textContent = prx.toFixed(2) + ' dBm';
+      document.getElementById('out_pire_db').textContent = `${pire_dBm.toFixed(2)} dBm / ${pire_dBW.toFixed(2)} dBW`;
+      document.getElementById('out_pire_mw').textContent = pire_mW.toFixed(2) + ' mW';
+      document.getElementById('out_pra').textContent = pra_dBW.toFixed(2) + ' dBW';
+      document.getElementById('out_margen').textContent = (margen >= 0 ? '+' : '') + margen.toFixed(2) + ' dB';
+      document.getElementById('out_dmax').textContent = `${dMax.toFixed(2)} km (para margen de ${mdes} dB)`;
+
+      const elMargen = document.getElementById('val_margen');
+      if (margen < 4) {
+        elMargen.className = 'badge bad';
+        elMargen.textContent = `Margen insuficiente (< 4 dB): enlace crítico o cortado`;
+      } else if (margen <= 10) {
+        elMargen.className = 'badge warn';
+        elMargen.textContent = `Margen aceptable (entre 4 y 10 dB): operativo con reserva justa`;
+      } else {
+        elMargen.className = 'badge ok';
+        elMargen.textContent = `Margen óptimo (> 10 dB): enlace robusto frente a desvanecimientos`;
+      }
+
+      const elLegal = document.getElementById('val_legal');
+      if (pire_dBm <= lim) {
+        elLegal.className = 'badge ok';
+        elLegal.textContent = `CUMPLE normativa: PIRE (${pire_dBm.toFixed(2)} dBm) ≤ límite (${lim} dBm)`;
+      } else {
+        elLegal.className = 'badge bad';
+        elLegal.textContent = `NO CUMPLE normativa: excede el límite en ${(pire_dBm - lim).toFixed(2)} dB`;
+      }
+
+      dibujarDiagramaSVG([
+        { label: 'TX', val: ptx },
+        { label: 'Cable TX', val: ptx - atx },
+        { label: 'PIRE', val: pire_dBm },
+        { label: 'FSL+Adic', val: pire_dBm - fsl - aadic },
+        { label: 'Ant RX', val: pire_dBm - fsl - aadic + grx },
+        { label: 'PRX', val: prx }
+      ], sens);
+    }
+
+    /** Dibuja en SVG el perfil de niveles del radioenlace y el umbral de sensibilidad */
+    function dibujarDiagramaSVG(puntos, sens) {
+      const svg = document.getElementById('diagrama');
+      const vals = puntos.map(p => p.val).concat([sens]);
+      const maxV = Math.max(...vals) + 10;
+      const minV = Math.min(...vals) - 10;
+      const mapY = v => 20 + ((maxV - v) / (maxV - minV || 1)) * 160;
+      const stepX = 500 / (puntos.length - 1);
+
+      let poly = puntos.map((p, i) => `${50 + i * stepX},${mapY(p.val).toFixed(1)}`).join(' ');
+      const ySens = mapY(sens).toFixed(1);
+        let html = `<line x1="40" y1="${ySens}" x2="560" y2="${ySens}" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="6,4"/>`;
+      html += `<text x="45" y="${ySens - 4}" fill="#B91C1C" font-size="10" font-weight="bold">Sensibilidad (${sens} dBm)</text>`;
+      html += `<polyline fill="none" stroke="#13294B" stroke-width="2.5" points="${poly}"/>`;
+
+      puntos.forEach((p, i) => {
+        const cx = 50 + i * stepX;
+        const cy = mapY(p.val);
+        html += `<circle cx="${cx}" cy="${cy}" r="4" fill="#F2B134" stroke="#13294B" stroke-width="1.5"/>`;
+        html += `<text x="${cx}" y="198" text-anchor="middle" font-size="10" fill="#475569">${p.label}</text>`;
+        html += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#13294B">${p.val.toFixed(1)}</text>`;
+      });
+      svg.innerHTML = html;
+    }
+
+    /** Carga los datos exactos de la Actividad 6.15 del libro */
+    function cargarCaso615() {
+      document.getElementById('frec').value = 2400;
+      document.getElementById('dist').value = 40;
+      document.getElementById('ptx').value = 15;
+      document.getElementById('atx').value = 3;
+      document.getElementById('gtx').value = 24;
+      document.getElementById('grx').value = 24;
+      document.getElementById('arx').value = 3;
+      document.getElementById('aadic').value = 0;
+      document.getElementById('sens').value = -85;
+      document.getElementById('lim').value = 20;
+      actualizarInterfaz();
+    }
+
+    /** Carga los datos de la Actividad resuelta 6.8 del libro */
+    function cargarCaso68() {
+      document.getElementById('frec').value = 1800;
+      document.getElementById('dist').value = 25;
+      document.getElementById('ptx').value = 20;
+      document.getElementById('atx').value = 2;
+      document.getElementById('gtx').value = 18;
+      document.getElementById('grx').value = 18;
+      document.getElementById('arx').value = 2;
+      document.getElementById('aadic').value = 0;
+      document.getElementById('sens').value = -80;
+      document.getElementById('lim').value = 30;
+      actualizarInterfaz();
+    }
+
+    document.querySelectorAll('input').forEach(inp => inp.addEventListener('input', actualizarInterfaz));
+    window.addEventListener('DOMContentLoaded', actualizarInterfaz);
+  </script>
+</body>
+</html>
